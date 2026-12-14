@@ -32,26 +32,14 @@ export default function AssignVpnModal({ clients, onClose, onAssigned }) {
         client_id: selectedClient.id,
       });
 
-      // Create a VPN subscription for this user
-      await base44.entities.VPNSubscription.create({
-        user_email: form.email,
+      // Create the VPN subscription server-side. The endpoint verifies the
+      // caller's role, so this can never grant access to the caller's own account.
+      await base44.functions.invoke('assignVpnSubscription', {
+        email: form.email,
         plan: form.vpn_plan,
-        status: 'active',
-        billing_cycle: 'yearly',
         max_devices: Number(form.max_devices),
-        start_date: new Date().toISOString(),
-        renewal_date: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
-        notes: `Assigned to client: ${selectedClient.name} (ID: ${selectedClient.id})`,
-      });
-
-      // Log security event
-      await base44.entities.SecurityLog.create({
-        event_type: 'device_register',
-        severity: 'info',
-        message: `VPN access assigned to ${form.email} for ${selectedClient.name} (${form.vpn_plan} plan, ${form.max_devices} devices)`,
         client_id: selectedClient.id,
-        agency_id: selectedClient.agency_id,
-      }).catch(() => {});
+      });
 
       setSuccess(`Invitation sent to ${form.email}. VPN access assigned.`);
       setForm({ email: '', full_name: '', client_id: '', vpn_plan: 'standard', max_devices: 3 });
